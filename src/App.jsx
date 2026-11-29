@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
-import { SignRecognizer, getTf } from './lib/recognizer.js'
+import { DEFAULT_MODEL_URL, SignRecognizer, getTf } from './lib/recognizer.js'
 import { ALLOWED_LETTERS, LETTER_COLORS, parseCustomWords, pickWords } from './lib/words.js'
 import { Bunting, ConfBar, Confetti, HoldRing, WordSlots, LetterPad } from './components/bits.jsx'
 
@@ -22,7 +22,7 @@ function freshPlayer() {
 
 export default function App() {
   const [model, setModel] = useState({ status: 'idle', detail: 'Model not loaded yet.', flavor: 'mock' })
-  const [customUrl, setCustomUrl] = useState('')
+  const [customUrl, setCustomUrl] = useState(DEFAULT_MODEL_URL)
   const [dlProgress, setDlProgress] = useState(null)
   const [uploadIsTM, setUploadIsTM] = useState(true)
   const [classOrder, setClassOrder] = useState('')
@@ -522,7 +522,7 @@ export default function App() {
                   {model.status === 'loading' ? 'Loading' : 'Load model'}
                 </button>
               </div>
-              <p className="tiny">Paste a Teachable Machine link. The share page URL works, model.json gets added on its own. Or upload files below. Leave both empty to keep the placeholder.</p>
+              <p className="tiny">Your trained model is filled in and loads on its own. Paste a different Teachable Machine link to override it, or upload files below.</p>
               {model.status === 'loading' && dlProgress !== null ? (
                 <div className="dl" role="status" aria-label={`Model download ${Math.round(dlProgress * 100)} percent`}>
                   <span className="dl-track" aria-hidden="true"><span className="dl-fill" style={{ width: `${Math.round(dlProgress * 100)}%` }} /></span>
@@ -701,7 +701,7 @@ export default function App() {
             </div>
             <div>
               <h3>Replacing the placeholder</h3>
-              <p>Paste your Teachable Machine share link in Match setup and choose Load model, or download the files from TM and upload them (keep the Teachable Machine box ticked). Match setup then lists the model classes so you can check the order against the 12 game signs.</p>
+              <p>Your trained model loads by default, and Match setup lists its classes so you can check the order against the 12 game signs. To swap models, paste a different Teachable Machine share link and choose Load model, or download the files from TM and upload them (keep the Teachable Machine box ticked).</p>
             </div>
           </div>
         </section>

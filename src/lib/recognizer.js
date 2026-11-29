@@ -1,5 +1,10 @@
 const LETTERS = ['A', 'B', 'C', 'E', 'F', 'I', 'L', 'O', 'U', 'W', 'X', 'Y']
 
+// Default trained model. Used on startup and whenever Match setup
+// loads with an empty URL field. A pasted link always overrides it,
+// and bundled public/model files stay as the last fallback.
+export const DEFAULT_MODEL_URL = 'https://teachablemachine.withgoogle.com/models/Y5t-ClJh3/'
+
 function mapLabel(l) {
   const upper = String(l).toUpperCase()
   const m = upper.match(/\b[A-Z]\b/)
@@ -270,6 +275,7 @@ export class SignRecognizer {
       if (!alive()) return this.snapshot()
       const candidates = []
       if (customUrl) candidates.push(customUrl.trim())
+      else candidates.push(DEFAULT_MODEL_URL)
       candidates.push(`${import.meta.env.BASE_URL}model/model.json`)
 
       for (const url of candidates) {
@@ -281,7 +287,7 @@ export class SignRecognizer {
       this.status = 'ready-mock'
       this.detail = customUrl
         ? `Could not load a model from ${customUrl}. Check the link and try again. Placeholder active.`
-        : 'Placeholder model active. Paste a Teachable Machine link or drop files into public/model to replace it.'
+        : 'Default and local models both failed to load. Placeholder active: paste a Teachable Machine link or upload files to try again.'
       return this.snapshot()
     } catch (err) {
       if (!alive()) return this.snapshot()
