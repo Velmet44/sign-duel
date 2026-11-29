@@ -257,6 +257,17 @@ main { width: min(1160px, 100%); margin: 0 auto; padding: 1.5rem 1.25rem 3rem; d
   font-family: "Archivo", sans-serif; font-weight: 800;
   background: var(--paper); border: 2px solid var(--ink); border-radius: 8px;
 }
+.live-tag {
+  position: absolute; top: 8px; right: 8px;
+  display: flex; align-items: center; gap: 6px;
+  background: var(--ink); color: #fff;
+  font-family: "IBM Plex Mono", monospace; font-size: 0.75rem; font-weight: 600;
+  padding: 0.2rem 0.55rem; border-radius: 999px;
+}
+.live-tag i { width: 8px; height: 8px; border-radius: 50%; background: var(--p1); animation: liveblink 1.2s ease-in-out infinite; }
+@keyframes liveblink {
+  50% { opacity: 0.35; }
+}
 
 /* Viewfinder corners. One element, four ticks. Paper on dark video. */
 .ticks { position: absolute; inset: 10px; pointer-events: none; }
@@ -307,6 +318,7 @@ main { width: min(1160px, 100%); margin: 0 auto; padding: 1.5rem 1.25rem 3rem; d
 .ring-fg {
   fill: none; stroke-width: 8; stroke-linecap: round;
   transform: rotate(-90deg); transform-origin: 36px 36px;
+  transition: stroke-dashoffset 0.18s linear;
 }
 .pane.p1 .ring-fg { stroke: var(--p1); }
 .pane.p2 .ring-fg { stroke: var(--p2); }
@@ -322,6 +334,10 @@ main { width: min(1160px, 100%); margin: 0 auto; padding: 1.5rem 1.25rem 3rem; d
   font-family: "IBM Plex Mono", monospace; font-size: 0.85rem;
 }
 .mini-slots span.on { border-style: solid; border-color: var(--ink); background: var(--ink); color: var(--paper); }
+.mini-slots span.wave { animation: slotwave 0.5s ease-in-out; }
+@keyframes slotwave {
+  50% { transform: translateY(-6px); }
+}
 
 .pane-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; }
 
@@ -410,6 +426,7 @@ footer {
 .recap li span { background: var(--ink); color: var(--paper); border-radius: 6px; padding: 0 0.4rem; margin-right: 0.4rem; }
 
 .print-sheet { display: none; }
+.print-sheet .cut-here { border-top: 3px dashed #000; padding-top: 0.4rem; }
 @media print {
   body::before { display: none; }
   body * { visibility: hidden; }

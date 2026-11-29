@@ -30,13 +30,13 @@ export function HoldRing({ progress, color }) {
   )
 }
 
-export function WordSlots({ word, lockedCount, active }) {
+export function WordSlots({ word, lockedCount, active, started }) {
   return (
     <div className="slots" aria-label={`Target word ${word}, ${lockedCount} of ${word.length} locked`}>
       {word.split('').map((ch, i) => {
         const col = LETTER_COLORS[ch] || null
         const locked = i < lockedCount
-        const next = i === lockedCount && active
+        const next = i === lockedCount && active && !started
         const cls = locked ? 'slot done' : next ? 'slot next' : 'slot ahead'
         const style = !col ? undefined : locked
           ? { background: col.base, borderColor: col.base, color: '#fff' }

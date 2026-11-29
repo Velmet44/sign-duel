@@ -70,6 +70,7 @@ export default function App() {
   const [p2, setP2] = useState(freshPlayer)
   const [winner, setWinner] = useState(null)
   const [log, setLog] = useState([])
+  const [liveMsg, setLiveMsg] = useState('')
   const [roundWinner, setRoundWinner] = useState(null)
   const [secondsLeft, setSecondsLeft] = useState(ROUND_SECONDS)
   const [fps, setFps] = useState(0)
@@ -81,8 +82,8 @@ export default function App() {
   const leftRef = useRef(null)
   const rightRef = useRef(null)
   const streamRef = useRef(null)
-  const stateRef = useRef({ p1, p2, phase, words, roundIndex, holdMs, assist, camera })
-  stateRef.current = { p1, p2, phase, words, roundIndex, holdMs, assist, camera }
+  const stateRef = useRef({ p1, p2, phase, words, roundIndex, holdMs, assist, camera, secondsLeft })
+  stateRef.current = { p1, p2, phase, words, roundIndex, holdMs, assist, camera, secondsLeft }
 
   if (!recogRef.current) recogRef.current = new SignRecognizer()
 
@@ -115,6 +116,14 @@ export default function App() {
   }, [])
 
   useEffect(() => {
+    try {
+      if (window.matchMedia && window.matchMedia('(prefers-reduced-data: reduce)').matches) {
+        setModel(recogRef.current.toPlaceholder('Saved-data mode: placeholder active. Load a model from Match setup any time.'))
+        return () => recogRef.current.dispose()
+      }
+    } catch {
+      /* fall through to normal load */
+    }
     loadModel()
     return () => recogRef.current.dispose()
   }, [loadModel])
@@ -300,7 +309,7 @@ export default function App() {
     const s = stateRef.current
     if (s.phase !== 'duel' || finishedRef.current === s.roundIndex) return
     finishedRef.current = s.roundIndex
-    setLog((prev) => [...prev, { word: s.words[s.roundIndex], winner: side }])
+    setLog((prev) => [...prev, { word: s.words[s.roundIndex], winner: side, at: s.secondsLeft }])
     setRoundWinner(side)
     setScores((prev) => ({ ...prev, [side]: prev[side] + 1 }))
     setPhase('roundEnd')
@@ -317,10 +326,12 @@ export default function App() {
     if (side === 'P1') {
       const locked = me.locked + 1
       setP1({ ...me, locked, history: [...me.history, entry], hold: 0, correctStreak: me.correctStreak + 1 })
+      setLiveMsg(`Player 1 locked ${letter}, ${locked} of ${word.length}`)
       if (locked >= word.length) finishRound('P1')
     } else {
       const locked = me.locked + 1
       setP2({ ...me, locked, history: [...me.history, entry], hold: 0, correctStreak: me.correctStreak + 1 })
+      setLiveMsg(`Player 2 locked ${letter}, ${locked} of ${word.length}`)
       if (locked >= word.length) finishRound('P2')
     }
   }, [])
@@ -328,7 +339,7 @@ export default function App() {
   const timeoutRound = useCallback(() => {
     const s = stateRef.current
     const win = s.p1.locked === s.p2.locked ? 'tie' : s.p1.locked > s.p2.locked ? 'P1' : 'P2'
-    setLog((prev) => [...prev, { word: s.words[s.roundIndex], winner: win }])
+    setLog((prev) => [...prev, { word: s.words[s.roundIndex], winner: win, at: s.secondsLeft }])
     setRoundWinner(win)
     if (win === 'P1' || win === 'P2') setScores((prev) => ({ ...prev, [win]: prev[win] + 1 }))
     setPhase('roundEnd')
@@ -606,7 +617,7 @@ export default function App() {
             </div>
           </div>
 
-          <WordSlots word={targetWord} lockedCount={Math.min(p1.locked, p2.locked)} active={phase === 'duel'} />
+          <WordSlots word={targetWord} lockedCount={Math.min(p1.locked, p2.locked)} active={phase === 'duel'} started={p1.locked > 0 || p2.locked > 0} />
           <div className="race" role="img" aria-label={`Race progress. Player 1 has ${p1.locked} of ${targetWord.length}, Player 2 has ${p2.locked} of ${targetWord.length}.`}>
             <div className="race-row rp1">
               <span className="race-who">P1</span>
@@ -620,6 +631,7 @@ export default function App() {
             </div>
           </div>
           <p className="sr">Target word {targetWord}. Player 1 has {p1.locked}, Player 2 has {p2.locked}.</p>
+          <p className="sr" aria-live="polite">{liveMsg}</p>
 
           <div className="split">
             <article className="pane p1" aria-labelledby="p1-h">
@@ -630,6 +642,7 @@ export default function App() {
               <div className="view">
                 <canvas ref={leftRef} width={480} height={360} role="img" aria-label="Player 1 camera half" />
                 <span className="ticks" aria-hidden="true"><i /><i /><i /><i /></span>
+                {camera === 'live' && <span className="live-tag" aria-hidden="true"><i />LIVE</span>}
                 {camera !== 'live' && <div className="view-empty"><p>No camera half yet</p><button type="button" className="btn ghost" onClick={startCamera}>Start camera</button></div>}
                 <span className="side-tag">L</span>
               </div>
@@ -647,7 +660,7 @@ export default function App() {
                 <HoldRing progress={p1.hold} color={inkFor(targetWord[p1.locked])} />
               </div>
               <div className="mini-slots" aria-hidden="true">
-                {targetWord.split('').map((ch, i) => <span key={i} className={i < p1.locked ? 'on' : ''} style={i < p1.locked && inkFor(ch) ? { background: inkFor(ch), borderColor: inkFor(ch) } : undefined}>{i < p1.locked ? ch : ''}</span>)}
+                {targetWord.split('').map((ch, i) => <span key={i} className={`${i < p1.locked ? 'on' : ''}${phase === 'roundEnd' && roundWinner === 'P1' ? ' wave' : ''}`} style={{ ...(i < p1.locked && inkFor(ch) ? { background: inkFor(ch), borderColor: inkFor(ch) } : null), ...(phase === 'roundEnd' && roundWinner === 'P1' ? { animationDelay: `${i * 60}ms` } : null) }}>{i < p1.locked ? ch : ''}</span>)}
               </div>
               <div className="pane-actions">
                 {showPads && <button type="button" className="btn small" onClick={() => targetWord[p1.locked] && submitKey('P1', targetWord[p1.locked])}>Simulate correct sign</button>}
@@ -665,6 +678,7 @@ export default function App() {
               <div className="view">
                 <canvas ref={rightRef} width={480} height={360} role="img" aria-label="Player 2 camera half" />
                 <span className="ticks" aria-hidden="true"><i /><i /><i /><i /></span>
+                {camera === 'live' && <span className="live-tag" aria-hidden="true"><i />LIVE</span>}
                 {camera !== 'live' && <div className="view-empty"><p>No camera half yet</p><button type="button" className="btn ghost" onClick={startCamera}>Start camera</button></div>}
                 <span className="side-tag">R</span>
               </div>
@@ -682,7 +696,7 @@ export default function App() {
                 <HoldRing progress={p2.hold} color={inkFor(targetWord[p2.locked])} />
               </div>
               <div className="mini-slots" aria-hidden="true">
-                {targetWord.split('').map((ch, i) => <span key={i} className={i < p2.locked ? 'on' : ''} style={i < p2.locked && inkFor(ch) ? { background: inkFor(ch), borderColor: inkFor(ch) } : undefined}>{i < p2.locked ? ch : ''}</span>)}
+                {targetWord.split('').map((ch, i) => <span key={i} className={`${i < p2.locked ? 'on' : ''}${phase === 'roundEnd' && roundWinner === 'P2' ? ' wave' : ''}`} style={{ ...(i < p2.locked && inkFor(ch) ? { background: inkFor(ch), borderColor: inkFor(ch) } : null), ...(phase === 'roundEnd' && roundWinner === 'P2' ? { animationDelay: `${i * 60}ms` } : null) }}>{i < p2.locked ? ch : ''}</span>)}
               </div>
               <div className="pane-actions">
                 {showPads && <button type="button" className="btn small" onClick={() => targetWord[p2.locked] && submitKey('P2', targetWord[p2.locked])}>Simulate correct sign</button>}
@@ -718,7 +732,7 @@ export default function App() {
                 <p className="tiny">Played {new Date().toLocaleDateString()}.</p>
                 {log.length > 0 && (
                   <ol className="recap">
-                    {log.map((r, i) => <li key={i}><span>R{i + 1}</span>{r.word} — {r.winner === 'tie' ? 'tied' : r.winner} takes it</li>)}
+                    {log.map((r, i) => <li key={i}><span>R{i + 1}</span>{r.word} — {r.winner === 'tie' ? 'tied' : r.winner} takes it · {r.at}s left</li>)}
                   </ol>
                 )}
                 <div className="row">
@@ -728,10 +742,11 @@ export default function App() {
                 </div>
               </div>
               <div className="print-sheet" aria-hidden="true">
+                <p className="cut-here">cut here</p>
                 <h3>Sign Duel scorecard</h3>
                 <p>{words.length} rounds · final score P1 {scores.P1} to P2 {scores.P2}</p>
                 <ol>
-                  {log.map((r, i) => <li key={i}>Round {i + 1}: {r.word} — {r.winner === 'tie' ? 'tied' : r.winner}</li>)}
+                  {log.map((r, i) => <li key={i}>Round {i + 1}: {r.word} — {r.winner === 'tie' ? 'tied' : r.winner}, {r.at}s left</li>)}
                 </ol>
                 <p>One webcam, two signers. Frames never leave the device.</p>
               </div>
@@ -766,9 +781,9 @@ export default function App() {
 
       <footer>
         <p>Sign Duel runs fully on device with TensorFlow.js. Placeholder predictions are marked as practice assist.</p>
-        <p className="tiny">Camera frames never leave this page.</p>
         <p className="tiny">Set in Archivo and IBM Plex Mono. Printed on pixels.</p>
         <p className="tiny">Keys: Space starts and advances, N plays the next round.</p>
+        <p className="tiny">Camera frames never leave this page.</p>
       </footer>
     </div>
   )
