@@ -6,6 +6,14 @@ import { Bunting, ConfBar, Confetti, HoldRing, WordSlots, LetterPad } from './co
 const HOLD_DEFAULT = 900
 const ROUND_SECONDS = 75
 const TICK_MS = 180
+
+const STORED_PREFS = (() => {
+  try {
+    return JSON.parse(localStorage.getItem('sign-duel-prefs') || '{}')
+  } catch {
+    return {}
+  }
+})()
 function statusFor(pred) {
   if (pred.presence === undefined) return null
   if (!pred.presence) return 'show your hand in your half'
@@ -51,16 +59,17 @@ export default function App() {
   const [customText, setCustomText] = useState('')
   const [customErrors, setCustomErrors] = useState([])
   const [customMsg, setCustomMsg] = useState('')
-  const [holdMs, setHoldMs] = useState(HOLD_DEFAULT)
-  const [assist, setAssist] = useState(true)
-  const [mirror, setMirror] = useState(true)
-  const [showPads, setShowPads] = useState(true)
+  const [holdMs, setHoldMs] = useState(STORED_PREFS.holdMs ?? HOLD_DEFAULT)
+  const [assist, setAssist] = useState(STORED_PREFS.assist ?? true)
+  const [mirror, setMirror] = useState(STORED_PREFS.mirror ?? true)
+  const [showPads, setShowPads] = useState(STORED_PREFS.showPads ?? true)
   const [words, setWords] = useState(() => pickWords(3, 'mixed'))
   const [roundIndex, setRoundIndex] = useState(0)
   const [scores, setScores] = useState({ P1: 0, P2: 0 })
   const [p1, setP1] = useState(freshPlayer)
   const [p2, setP2] = useState(freshPlayer)
   const [winner, setWinner] = useState(null)
+  const [log, setLog] = useState([])
   const [roundWinner, setRoundWinner] = useState(null)
   const [secondsLeft, setSecondsLeft] = useState(ROUND_SECONDS)
   const [fps, setFps] = useState(0)
@@ -206,6 +215,7 @@ export default function App() {
     setWords(list)
     setRoundIndex(0)
     setScores({ P1: 0, P2: 0 })
+    setLog([])
     setP1(freshPlayer())
     setP2(freshPlayer())
     setRoundWinner(null)
@@ -219,10 +229,36 @@ export default function App() {
     try {
       localStorage.setItem('sign-duel-lists', JSON.stringify(savedLists))
       localStorage.setItem('sign-duel-source', wordLevel)
+      localStorage.setItem('sign-duel-prefs', JSON.stringify({ holdMs, assist, mirror, showPads }))
     } catch {
       return
     }
-  }, [savedLists, wordLevel])
+  }, [savedLists, wordLevel, holdMs, assist, mirror, showPads])
+
+  // Tab title scoreboard. The duel stays visible from the tab bar.
+  useEffect(() => {
+    document.title = phase === 'setup'
+      ? 'Sign Duel: two player signing race'
+      : `P1 ${scores.P1} - ${scores.P2} P2 · Sign Duel`
+  }, [phase, scores])
+
+  // Keyboard shortcuts. Ignored while typing in a field.
+  useEffect(() => {
+    const onKey = (e) => {
+      const t = e.target
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT')) return
+      if (e.code === 'Space') {
+        e.preventDefault()
+        if (phase === 'setup') startDuel()
+        else if (phase === 'roundEnd') nextRound()
+        else if (phase === 'matchEnd') startDuel()
+      } else if (e.key === 'n' || e.key === 'N') {
+        if (phase === 'roundEnd') nextRound()
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [phase, startDuel, nextRound])
 
   const checkCustomWords = useCallback(() => {
     const { words, errors } = parseCustomWords(customText)
@@ -264,6 +300,7 @@ export default function App() {
     const s = stateRef.current
     if (s.phase !== 'duel' || finishedRef.current === s.roundIndex) return
     finishedRef.current = s.roundIndex
+    setLog((prev) => [...prev, { word: s.words[s.roundIndex], winner: side }])
     setRoundWinner(side)
     setScores((prev) => ({ ...prev, [side]: prev[side] + 1 }))
     setPhase('roundEnd')
@@ -291,6 +328,7 @@ export default function App() {
   const timeoutRound = useCallback(() => {
     const s = stateRef.current
     const win = s.p1.locked === s.p2.locked ? 'tie' : s.p1.locked > s.p2.locked ? 'P1' : 'P2'
+    setLog((prev) => [...prev, { word: s.words[s.roundIndex], winner: win }])
     setRoundWinner(win)
     if (win === 'P1' || win === 'P2') setScores((prev) => ({ ...prev, [win]: prev[win] + 1 }))
     setPhase('roundEnd')
@@ -558,8 +596,8 @@ export default function App() {
         <section id="stage" className="stage" aria-labelledby="stage-h">
           <div className="stage-head">
             <div>
-              <h2 id="stage-h">Round {Math.min(roundIndex + 1, words.length)} of {words.length}: spell {targetWord}</h2>
-              <p className="tiny">Clock: {secondsLeft}s left. First to lock {targetWord.length} letters wins the round.</p>
+              <h2 id="stage-h"><span className="round-chip">R{Math.min(roundIndex + 1, words.length)}/{words.length}</span>Spell {targetWord}</h2>
+              <p className={`tiny${phase === 'duel' && secondsLeft <= 10 ? ' clock-low' : ''}`}>Clock: {secondsLeft}s left. First to lock {targetWord.length} letters wins the round.</p>
             </div>
             <div className="score" aria-label={`Score, Player 1 ${scores.P1}, Player 2 ${scores.P2}`}>
               <span className="score-p1">P1 {scores.P1}</span>
@@ -591,6 +629,7 @@ export default function App() {
               </div>
               <div className="view">
                 <canvas ref={leftRef} width={480} height={360} role="img" aria-label="Player 1 camera half" />
+                <span className="ticks" aria-hidden="true"><i /><i /><i /><i /></span>
                 {camera !== 'live' && <div className="view-empty"><p>No camera half yet</p><button type="button" className="btn ghost" onClick={startCamera}>Start camera</button></div>}
                 <span className="side-tag">L</span>
               </div>
@@ -616,7 +655,7 @@ export default function App() {
               {showPads && <LetterPad label="P1" onPick={(l) => submitKey('P1', l)} />}
             </article>
 
-            <div className="divider" aria-hidden="true"><span /></div>
+            <div className="divider" aria-hidden="true"><span /><b className="vs">VS</b></div>
 
             <article className="pane p2" aria-labelledby="p2-h">
               <div className="pane-top">
@@ -625,6 +664,7 @@ export default function App() {
               </div>
               <div className="view">
                 <canvas ref={rightRef} width={480} height={360} role="img" aria-label="Player 2 camera half" />
+                <span className="ticks" aria-hidden="true"><i /><i /><i /><i /></span>
                 {camera !== 'live' && <div className="view-empty"><p>No camera half yet</p><button type="button" className="btn ghost" onClick={startCamera}>Start camera</button></div>}
                 <span className="side-tag">R</span>
               </div>
@@ -656,6 +696,7 @@ export default function App() {
           {phase === 'roundEnd' && (
             <div className="overlay" role="dialog" aria-modal="false" aria-labelledby="round-h">
               <div className="card">
+                <span className="ticks" aria-hidden="true"><i /><i /><i /><i /></span>
                 <Confetti />
                 <h3 id="round-h">{roundWinner === 'tie' ? 'Round tied' : roundWinner ? `${roundWinner === 'P1' ? 'Player 1' : 'Player 2'} takes round ${roundIndex + 1}` : 'Round over'}</h3>
                 <p>Word was {targetWord}. Score is {scores.P1} to {scores.P2}.</p>
@@ -670,13 +711,28 @@ export default function App() {
           {phase === 'matchEnd' && (
             <div className="overlay" role="dialog" aria-modal="false" aria-labelledby="match-h">
               <div className="card">
+                <span className="ticks" aria-hidden="true"><i /><i /><i /><i /></span>
                 <Confetti count={40} />
                 <h3 id="match-h">{champLabel}</h3>
                 <p>Final score {scores.P1} to {scores.P2} across {words.length} rounds.</p>
+                {log.length > 0 && (
+                  <ol className="recap">
+                    {log.map((r, i) => <li key={i}><span>R{i + 1}</span>{r.word} — {r.winner === 'tie' ? 'tied' : r.winner} takes it</li>)}
+                  </ol>
+                )}
                 <div className="row">
                   <button type="button" className="btn ghost" onClick={backToSetup}>Change setup</button>
+                  <button type="button" className="btn ghost" onClick={() => window.print()}>Print scorecard</button>
                   <button type="button" className="btn sun" onClick={startDuel} autoFocus>Play again</button>
                 </div>
+              </div>
+              <div className="print-sheet" aria-hidden="true">
+                <h3>Sign Duel scorecard</h3>
+                <p>{words.length} rounds · final score P1 {scores.P1} to P2 {scores.P2}</p>
+                <ol>
+                  {log.map((r, i) => <li key={i}>Round {i + 1}: {r.word} — {r.winner === 'tie' ? 'tied' : r.winner}</li>)}
+                </ol>
+                <p>One webcam, two signers. Frames never leave the device.</p>
               </div>
             </div>
           )}
@@ -710,6 +766,8 @@ export default function App() {
       <footer>
         <p>Sign Duel runs fully on device with TensorFlow.js. Placeholder predictions are marked as practice assist.</p>
         <p className="tiny">Camera frames never leave this page.</p>
+        <p className="tiny">Set in Archivo and IBM Plex Mono. Printed on pixels.</p>
+        <p className="tiny">Keys: Space starts and advances, N plays the next round.</p>
       </footer>
     </div>
   )
