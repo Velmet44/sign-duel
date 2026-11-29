@@ -550,7 +550,7 @@ export default function App() {
             <div className="checks">
               <label><input type="checkbox" checked={assist} onChange={(e) => setAssist(e.target.checked)} /> Practice assist <span className="tiny">(forgiving lock while you learn)</span></label>
               <label><input type="checkbox" checked={mirror} onChange={(e) => setMirror(e.target.checked)} /> Mirror preview</label>
-              <label><input type="checkbox" checked={showPads} onChange={(e) => setShowPads(e.target.checked)} /> Show key fallback pads</label>
+              <label><input type="checkbox" checked={showPads} onChange={(e) => setShowPads(e.target.checked)} /> Show practice controls</label>
             </div>
             <div className="field">
               <label htmlFor="tmurl">Teachable Machine model URL (optional)</label>
@@ -597,7 +597,7 @@ export default function App() {
           <div className="stage-head">
             <div>
               <h2 id="stage-h"><span className="round-chip">R{Math.min(roundIndex + 1, words.length)}/{words.length}</span>Spell {targetWord}</h2>
-              <p className={`tiny${phase === 'duel' && secondsLeft <= 10 ? ' clock-low' : ''}`}>Clock: {secondsLeft}s left. First to lock {targetWord.length} letters wins the round.</p>
+              <p className={`tiny duel-clock${phase === 'duel' && secondsLeft <= 10 ? ' clock-low' : ''}`}>Clock: {secondsLeft}s left. First to lock {targetWord.length} letters wins the round.</p>
             </div>
             <div className="score" aria-label={`Score, Player 1 ${scores.P1}, Player 2 ${scores.P2}`}>
               <span className="score-p1">P1 {scores.P1}</span>
@@ -635,7 +635,7 @@ export default function App() {
               </div>
               <div className="readout">
                 <div className="pred">
-                  <span className="pred-letter" style={inkFor(p1.pred.letter) ? { background: inkFor(p1.pred.letter), borderColor: inkFor(p1.pred.letter), color: '#fff' } : undefined}>{p1.pred.letter}</span>
+                  <span key={p1.pred.letter} className="pred-letter" style={inkFor(p1.pred.letter) ? { background: inkFor(p1.pred.letter), borderColor: inkFor(p1.pred.letter), color: '#fff' } : undefined}>{p1.pred.letter}</span>
                   <div className="pred-meta">
                     <span className="conf-num">{Math.round(p1.pred.confidence * 100)}% confidence</span>
                     <ConfBar value={p1.pred.confidence} />
@@ -650,9 +650,9 @@ export default function App() {
                 {targetWord.split('').map((ch, i) => <span key={i} className={i < p1.locked ? 'on' : ''} style={i < p1.locked && inkFor(ch) ? { background: inkFor(ch), borderColor: inkFor(ch) } : undefined}>{i < p1.locked ? ch : ''}</span>)}
               </div>
               <div className="pane-actions">
-                <button type="button" className="btn small" onClick={() => targetWord[p1.locked] && submitKey('P1', targetWord[p1.locked])}>Simulate correct sign</button>
+                {showPads && <button type="button" className="btn small" onClick={() => targetWord[p1.locked] && submitKey('P1', targetWord[p1.locked])}>Simulate correct sign</button>}
               </div>
-              {showPads && <LetterPad label="P1" onPick={(l) => submitKey('P1', l)} />}
+              {showPads && <LetterPad label="P1" need={targetWord[p1.locked]} onPick={(l) => submitKey('P1', l)} />}
             </article>
 
             <div className="divider" aria-hidden="true"><span /><b className="vs">VS</b></div>
@@ -670,7 +670,7 @@ export default function App() {
               </div>
               <div className="readout">
                 <div className="pred">
-                  <span className="pred-letter" style={inkFor(p2.pred.letter) ? { background: inkFor(p2.pred.letter), borderColor: inkFor(p2.pred.letter), color: '#fff' } : undefined}>{p2.pred.letter}</span>
+                  <span key={p2.pred.letter} className="pred-letter" style={inkFor(p2.pred.letter) ? { background: inkFor(p2.pred.letter), borderColor: inkFor(p2.pred.letter), color: '#fff' } : undefined}>{p2.pred.letter}</span>
                   <div className="pred-meta">
                     <span className="conf-num">{Math.round(p2.pred.confidence * 100)}% confidence</span>
                     <ConfBar value={p2.pred.confidence} />
@@ -685,9 +685,9 @@ export default function App() {
                 {targetWord.split('').map((ch, i) => <span key={i} className={i < p2.locked ? 'on' : ''} style={i < p2.locked && inkFor(ch) ? { background: inkFor(ch), borderColor: inkFor(ch) } : undefined}>{i < p2.locked ? ch : ''}</span>)}
               </div>
               <div className="pane-actions">
-                <button type="button" className="btn small" onClick={() => targetWord[p2.locked] && submitKey('P2', targetWord[p2.locked])}>Simulate correct sign</button>
+                {showPads && <button type="button" className="btn small" onClick={() => targetWord[p2.locked] && submitKey('P2', targetWord[p2.locked])}>Simulate correct sign</button>}
               </div>
-              {showPads && <LetterPad label="P2" onPick={(l) => submitKey('P2', l)} />}
+              {showPads && <LetterPad label="P2" need={targetWord[p2.locked]} onPick={(l) => submitKey('P2', l)} />}
             </article>
           </div>
 
@@ -715,6 +715,7 @@ export default function App() {
                 <Confetti count={40} />
                 <h3 id="match-h">{champLabel}</h3>
                 <p>Final score {scores.P1} to {scores.P2} across {words.length} rounds.</p>
+                <p className="tiny">Played {new Date().toLocaleDateString()}.</p>
                 {log.length > 0 && (
                   <ol className="recap">
                     {log.map((r, i) => <li key={i}><span>R{i + 1}</span>{r.word} — {r.winner === 'tie' ? 'tied' : r.winner} takes it</li>)}

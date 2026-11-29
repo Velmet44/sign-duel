@@ -37,7 +37,7 @@ export function WordSlots({ word, lockedCount, active }) {
         const col = LETTER_COLORS[ch] || null
         const locked = i < lockedCount
         const next = i === lockedCount && active
-        const cls = locked ? 'slot done' : next ? 'slot next' : 'slot'
+        const cls = locked ? 'slot done' : next ? 'slot next' : 'slot ahead'
         const style = !col ? undefined : locked
           ? { background: col.base, borderColor: col.base, color: '#fff' }
           : { borderColor: next ? col.base : undefined, background: next ? col.tint : undefined, color: col.base }
@@ -52,17 +52,18 @@ export function WordSlots({ word, lockedCount, active }) {
   )
 }
 
-export function LetterPad({ label, onPick }) {
+export function LetterPad({ label, onPick, need }) {
   return (
     <div className="pad">
       <p className="pad-label" id={`${label}-pad`}>{label} key fallback</p>
       <div className="pad-grid" role="group" aria-labelledby={`${label}-pad`}>
         {ALLOWED_LETTERS.map((l) => {
           const col = LETTER_COLORS[l]
+          const isNeed = l === need
           return (
             <button
-              key={l} type="button" className="pad-key" onClick={() => onPick(l)} aria-label={`Submit ${l}`}
-              style={col ? { background: col.tint, color: col.base, borderColor: col.base } : undefined}
+              key={l} type="button" className={`pad-key${isNeed ? ' need' : ''}`} onClick={() => onPick(l)} aria-label={`Submit ${l}`}
+              style={col ? { background: isNeed ? undefined : col.tint, color: col.base, borderColor: col.base } : undefined}
             >
               {l}
             </button>
@@ -85,7 +86,7 @@ export function Bunting() {
   )
 }
 
-const CONFETTI_COLORS = ['#c63d15', '#0f6a5e', '#f2b705', '#17201d', '#2456d6', '#6d28d9', '#c2137f', '#4c8c0a', '#f8ddcf', '#d2e6e0']
+const CONFETTI_COLORS = ['#c63d15', '#0f6a5e', '#f2b705', '#17201d', '#f8ddcf', '#d2e6e0', '#fbe9a7']
 
 export function Confetti({ count = 26 }) {
   const pieces = []
