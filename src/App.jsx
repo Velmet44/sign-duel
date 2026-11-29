@@ -244,31 +244,6 @@ export default function App() {
     }
   }, [savedLists, wordLevel, holdMs, assist, mirror, showPads])
 
-  // Tab title scoreboard. The duel stays visible from the tab bar.
-  useEffect(() => {
-    document.title = phase === 'setup'
-      ? 'Sign Duel: two player signing race'
-      : `P1 ${scores.P1} - ${scores.P2} P2 · Sign Duel`
-  }, [phase, scores])
-
-  // Keyboard shortcuts. Ignored while typing in a field.
-  useEffect(() => {
-    const onKey = (e) => {
-      const t = e.target
-      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT')) return
-      if (e.code === 'Space') {
-        e.preventDefault()
-        if (phase === 'setup') startDuel()
-        else if (phase === 'roundEnd') nextRound()
-        else if (phase === 'matchEnd') startDuel()
-      } else if (e.key === 'n' || e.key === 'N') {
-        if (phase === 'roundEnd') nextRound()
-      }
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [phase, startDuel, nextRound])
-
   const checkCustomWords = useCallback(() => {
     const { words, errors } = parseCustomWords(customText)
     setCustomErrors(errors)
@@ -363,6 +338,34 @@ export default function App() {
     setWinner(null)
     setRoundWinner(null)
   }, [])
+
+  // Tab title scoreboard. The duel stays visible from the tab bar.
+  // Placed after nextRound: the shortcuts effect below reads it, and
+  // effect dependency arrays evaluate during render, so every referenced
+  // callback must already be initialized above this point.
+  useEffect(() => {
+    document.title = phase === 'setup'
+      ? 'Sign Duel: two player signing race'
+      : `P1 ${scores.P1} - ${scores.P2} P2 · Sign Duel`
+  }, [phase, scores])
+
+  // Keyboard shortcuts. Ignored while typing in a field.
+  useEffect(() => {
+    const onKey = (e) => {
+      const t = e.target
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT')) return
+      if (e.code === 'Space') {
+        e.preventDefault()
+        if (phase === 'setup') startDuel()
+        else if (phase === 'roundEnd') nextRound()
+        else if (phase === 'matchEnd') startDuel()
+      } else if (e.key === 'n' || e.key === 'N') {
+        if (phase === 'roundEnd') nextRound()
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [phase, startDuel, nextRound])
 
   // Preview loop: draw single stream into two halves
   useEffect(() => {
