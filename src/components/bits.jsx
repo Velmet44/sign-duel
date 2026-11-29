@@ -16,8 +16,9 @@ export function HoldRing({ progress, color }) {
   const r = 26
   const c = 2 * Math.PI * r
   const done = Math.min(1, Math.max(0, progress || 0))
+  const hot = done >= 0.8 && done < 1
   return (
-    <svg className="ring" width="72" height="72" viewBox="0 0 72 72" role="img" aria-label={`Hold progress ${Math.round(done * 100)} percent`}>
+    <svg className={`ring${hot ? ' hot' : ''}`} width="72" height="72" viewBox="0 0 72 72" role="img" aria-label={`Hold progress ${Math.round(done * 100)} percent`}>
       <circle cx="36" cy="36" r={r} className="ring-bg" />
       <circle
         cx="36" cy="36" r={r} className="ring-fg"
